@@ -1,19 +1,59 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import axiosInstance from '../utils/axios';
-
-const CATEGORY_STYLES = {
-  Food: { icon: '🍔', gradient: 'from-orange-400 to-red-400' },
-  Transportation: { icon: '🚗', gradient: 'from-blue-400 to-cyan-400' },
-  Entertainment: { icon: '🎮', gradient: 'from-purple-400 to-pink-400' },
-  Shopping: { icon: '🛍️', gradient: 'from-pink-400 to-rose-400' },
-  Bills: { icon: '⚡', gradient: 'from-yellow-400 to-orange-400' },
-  Healthcare: { icon: '💊', gradient: 'from-green-400 to-emerald-400' },
-  Other: { icon: '📦', gradient: 'from-gray-400 to-slate-400' },
-};
 
 const ExpenseList = ({ expenses, onExpenseDeleted, onEditExpense }) => {
   const [deleteLoading, setDeleteLoading] = useState(null);
   const [filter, setFilter] = useState('all');
+  const [categories, setCategories] = useState([]);
+
+  // Fetch categories from API
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const response = await axiosInstance.get('/categories');
+        setCategories(response.data.categories);
+      } catch (error) {
+        console.error('Failed to fetch categories:', error);
+        // Set default categories as fallback
+        setCategories([
+          { id: 'default-1', name: 'Food', icon: '🍔', isDefault: true },
+          { id: 'default-2', name: 'Transportation', icon: '🚗', isDefault: true },
+          { id: 'default-3', name: 'Entertainment', icon: '🎮', isDefault: true },
+          { id: 'default-4', name: 'Shopping', icon: '🛍️', isDefault: true },
+          { id: 'default-5', name: 'Bills', icon: '⚡', isDefault: true },
+          { id: 'default-6', name: 'Healthcare', icon: '💊', isDefault: true },
+          { id: 'default-7', name: 'Other', icon: '📦', isDefault: true },
+        ]);
+      }
+    };
+    fetchCategories();
+  }, []);
+
+  // Get category style (icon and gradient) from API data
+  const getCategoryStyle = (categoryName) => {
+    const category = categories.find(cat => cat.name === categoryName);
+    
+    // Map category names to gradients
+    const gradients = {
+      'Food': 'from-orange-400 to-red-400',
+      'Transportation': 'from-blue-400 to-cyan-400',
+      'Entertainment': 'from-purple-400 to-pink-400',
+      'Shopping': 'from-pink-400 to-rose-400',
+      'Bills': 'from-yellow-400 to-orange-400',
+      'Healthcare': 'from-green-400 to-emerald-400',
+      'Other': 'from-gray-400 to-slate-400',
+    };
+
+    if (category) {
+      return {
+        icon: category.icon,
+        gradient: gradients[categoryName] || 'from-indigo-400 to-purple-400', // Custom categories get purple gradient
+      };
+    }
+
+    // Fallback if category not found
+    return { icon: '📦', gradient: 'from-gray-400 to-slate-400' };
+  };
 
   const handleDelete = async (id) => {
     if (!window.confirm('Are you sure you want to delete this expense?')) {
@@ -116,7 +156,7 @@ const ExpenseList = ({ expenses, onExpenseDeleted, onEditExpense }) => {
           </div>
         ) : (
           filteredExpenses.map((expense, index) => {
-            const categoryStyle = CATEGORY_STYLES[expense.category] || CATEGORY_STYLES.Other;
+            const categoryStyle = getCategoryStyle(expense.category);
             return (
               <div
                 key={expense.id}

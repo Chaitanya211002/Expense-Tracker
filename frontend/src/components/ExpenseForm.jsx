@@ -1,16 +1,5 @@
 import { useState, useEffect } from 'react';
 import axiosInstance from '../utils/axios';
-import ReceiptScanner from './ReceiptScanner';
-
-const CATEGORIES = [
-  { name: 'Food', icon: '🍔', color: 'bg-orange-100 text-orange-600' },
-  { name: 'Transportation', icon: '🚗', color: 'bg-blue-100 text-blue-600' },
-  { name: 'Entertainment', icon: '🎮', color: 'bg-purple-100 text-purple-600' },
-  { name: 'Shopping', icon: '🛍️', color: 'bg-pink-100 text-pink-600' },
-  { name: 'Bills', icon: '⚡', color: 'bg-yellow-100 text-yellow-600' },
-  { name: 'Healthcare', icon: '💊', color: 'bg-green-100 text-green-600' },
-  { name: 'Other', icon: '📦', color: 'bg-gray-100 text-gray-600' },
-];
 
 const ExpenseForm = ({ onExpenseAdded, expenseToEdit, onCancelEdit }) => {
   const [amount, setAmount] = useState('');
@@ -19,6 +8,91 @@ const ExpenseForm = ({ onExpenseAdded, expenseToEdit, onCancelEdit }) => {
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  
+  // Categories state
+  const [categories, setCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [showAddCategory, setShowAddCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryIcon, setNewCategoryIcon] = useState('📌');
+
+  // Common emoji icons
+  const commonIcons = ['📌', '💼', '🏠', '🎓', '✈️', '🎨', '⚽', '🍕', '💰', '🎁', '🔧', '📱', '🚀', '💡', '🌟', '🎯'];
+
+  // Fetch categories from API
+  const fetchCategories = async () => {
+    try {
+      setCategoriesLoading(true);
+      const response = await axiosInstance.get('/categories');
+      setCategories(response.data.categories);
+    } catch (error) {
+      console.error('Failed to fetch categories:', error);
+      // Set default categories as fallback
+      setCategories([
+        { id: 'default-1', name: 'Food', icon: '🍔', isDefault: true },
+        { id: 'default-2', name: 'Transportation', icon: '🚗', isDefault: true },
+        { id: 'default-3', name: 'Entertainment', icon: '🎮', isDefault: true },
+        { id: 'default-4', name: 'Shopping', icon: '🛍️', isDefault: true },
+        { id: 'default-5', name: 'Bills', icon: '⚡', isDefault: true },
+        { id: 'default-6', name: 'Healthcare', icon: '💊', isDefault: true },
+        { id: 'default-7', name: 'Other', icon: '📦', isDefault: true },
+      ]);
+    } finally {
+      setCategoriesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  // Add new custom category
+  const handleAddCategory = async () => {
+    if (!newCategoryName.trim()) {
+      alert('Please enter a category name');
+      return;
+    }
+
+    try {
+      const response = await axiosInstance.post('/categories', {
+        name: newCategoryName.trim(),
+        icon: newCategoryIcon,
+        color: 'bg-indigo-100 text-indigo-600',
+      });
+
+      // Add to local state
+      setCategories([...categories, response.data.category]);
+      setCategory(response.data.category.name);
+      
+      // Reset form
+      setNewCategoryName('');
+      setNewCategoryIcon('📌');
+      setShowAddCategory(false);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to add category');
+    }
+  };
+
+  // Delete custom category
+  const handleDeleteCategory = async (categoryId, categoryName) => {
+    if (!window.confirm(`Delete category "${categoryName}"?`)) {
+      return;
+    }
+
+    try {
+      await axiosInstance.delete(`/categories/${categoryId}`);
+      
+      // Remove from local state
+      setCategories(categories.filter(cat => cat.id !== categoryId));
+      
+      // Reset selected category if it was deleted
+      if (category === categoryName) {
+        setCategory('Food');
+      }
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to delete category');
+    }
+  };
 
   useEffect(() => {
     if (expenseToEdit) {
@@ -109,27 +183,118 @@ const ExpenseForm = ({ onExpenseAdded, expenseToEdit, onCancelEdit }) => {
 
         {/* Category */}
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-3">
-            📂 Category
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat.name}
-                type="button"
-                onClick={() => setCategory(cat.name)}
-                className={`p-3 rounded-xl border-2 transition-all duration-200 ${
-                  category === cat.name
-                    ? 'border-purple-500 bg-purple-50 scale-105'
-                    : 'border-gray-200 hover:border-purple-300'
-                }`}
-              >
-                <span className="text-2xl">{cat.icon}</span>
-                <p className="text-xs font-medium text-gray-700 mt-1">{cat.name}</p>
-              </button>
-            ))}
+          <div className="flex items-center justify-between mb-3">
+            <label className="block text-sm font-semibold text-gray-700">
+              📂 Category
+            </label>
+            <button
+              type="button"
+              onClick={() => setShowAddCategory(!showAddCategory)}
+              className="text-xs font-semibold text-purple-600 hover:text-purple-700 flex items-center gap-1"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
+              </svg>
+              Add Category
+            </button>
           </div>
-        </div>
+
+          {/* Add Category Form */}
+          {showAddCategory && (
+            <div className="mb-4 p-4 bg-purple-50 rounded-xl border-2 border-purple-200 space-y-3">
+              <input
+                type="text"
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                placeholder="Category name"
+                className="w-full px-3 py-2 border-2 border-purple-200 rounded-lg focus:outline-none focus:border-purple-500"
+                maxLength={50}
+              />
+              
+              <div>
+                <p className="text-xs font-semibold text-gray-600 mb-2">Select Icon:</p>
+                <div className="grid grid-cols-8 gap-1.5">
+                  {commonIcons.map((icon) => (
+                    <button
+                      key={icon}
+                      type="button"
+                      onClick={() => setNewCategoryIcon(icon)}
+                      className={`aspect-square flex items-center justify-center text-xl p-1.5 rounded-lg border-2 transition-all ${
+                        newCategoryIcon === icon
+                          ? 'border-purple-500 bg-purple-100 scale-110'
+                          : 'border-gray-200 hover:border-purple-300'
+                      }`}
+                    >
+                      <span className="leading-none">{icon}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleAddCategory}
+                  className="flex-1 bg-purple-600 text-white py-2 rounded-lg font-semibold hover:bg-purple-700 transition-colors"
+                >
+                  ✓ Add
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAddCategory(false);
+                    setNewCategoryName('');
+                    setNewCategoryIcon('📌');
+                  }}
+                  className="px-4 bg-gray-200 text-gray-700 rounded-lg font-semibold hover:bg-gray-300 transition-colors"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Category Grid */}
+          {categoriesLoading ? (
+            <div className="text-center py-8">
+              <div className="w-8 h-8 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin mx-auto"></div>
+              <p className="text-sm text-gray-500 mt-2">Loading categories...</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1">
+              {categories.map((cat) => (
+                <div key={cat.id} className="relative group">
+                  <button
+                    type="button"
+                    onClick={() => setCategory(cat.name)}
+                    className={`w-full p-3.5 rounded-xl border-2 transition-all duration-200 flex flex-col items-center justify-center min-h-[80px] ${
+                      category === cat.name
+                        ? 'border-purple-500 bg-purple-50 shadow-md'
+                        : 'border-gray-200 hover:border-purple-300 hover:shadow-sm'
+                    }`}
+                  >
+                    <span className="text-3xl mb-1 leading-none">{cat.icon}</span>
+                    <p className="text-xs font-medium text-gray-700 text-center leading-tight">{cat.name}</p>
+                  </button>
+                  
+                  {/* Delete button for custom categories */}
+                  {cat.isCustom && !cat.isDefault && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCategory(cat.id, cat.name)}
+                      className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center shadow-lg hover:bg-red-600"
+                      title="Delete category"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+              ))}
+              </div>
+          )}
+          </div>
 
         {/* Date */}
         <div>
@@ -158,22 +323,6 @@ const ExpenseForm = ({ onExpenseAdded, expenseToEdit, onCancelEdit }) => {
             placeholder="What did you spend on?"
           />
         </div>
-
-        {/* Receipt Scanner */}
-        <div className="mb-4">
-          <ReceiptScanner
-            onDataExtracted={(data) => {
-              if (data.amount) setAmount(data.amount);
-              if (data.date) setDate(data.date);
-              if (data.text) {
-                setDescription((prev) =>
-                  prev ? `${prev}\n\nScanned: ${data.text.substring(0, 100)}` : data.text.substring(0, 100)
-                );
-              }
-            }}
-          />
-          </div>
-
 
         {/* Submit Button */}
         <button
